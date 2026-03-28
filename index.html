@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>내 일기장</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 0; background: #fff; color: #000; transition: background 0.3s, color 0.3s; }
+  .dark { background: #121212; color: #eee; }
+  header { padding: 10px; background: #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+  .dark header { background: #1e1e1e; }
+  #toggleDark { cursor: pointer; }
+  #lockOverlay { position: fixed; top:0; left:0; right:0; bottom:0; background:#000c; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; flex-direction: column; }
+  #entries { padding: 10px; }
+  .entry { border-bottom: 1px solid #ccc; padding: 10px 0; }
+  .entry img { max-width: 100%; height: auto; display: block; margin-top:5px; }
+  button { margin: 2px; }
+  input, select, textarea { width: 100%; margin: 5px 0; padding: 5px; }
+</style>
+</head>
+<body>
+<div id="lockOverlay">
+  <div>비밀번호 입력</div>
+  <input type="password" id="passwordInput" placeholder="비밀번호">
+  <button id="unlockBtn">확인</button>
+</div>
+
+<header>
+  <div>
+    카테고리: <select id="categorySelect"><option value="일반">일반</option><option value="일기">일기</option><option value="사진">사진</option></select>
+  </div>
+  <div id="toggleDark">🌙</div>
+</header>
+
+<div id="entries"></div>
+
+<div style="padding:10px;">
+  <textarea id="newText" placeholder="글 작성..."></textarea>
+  <input type="file" id="fileInput" accept="image/*" capture="camera" multiple>
+  <button id="addEntry">추가</button>
+</div>
+
+<script>
+const LOCK_PASSWORD = "1234";
+const lockOverlay = document.getElementById('lockOverlay');
+const unlockBtn = document.getElementById('unlockBtn');
+const passwordInput = document.getElementById('passwordInput');
+const toggleDark = document.getElementById('toggleDark');
+const body = document.body;
+const entriesDiv = document.getElementById('entries');
+const addEntryBtn = document.getElementById('addEntry');
+const newText = document.getElementById('newText');
+const fileInput = document.getElementById('fileInput');
+const categorySelect = document.getElementById('categorySelect');
+
+let entries = JSON.parse(localStorage.getItem('entries')||'[]');
+
+function saveEntries(){ localStorage.setItem('entries', JSON.stringify(entries)); renderEntries(); }
+
+function renderEntries(){
+  entriesDiv.innerHTML = '';
+  entries.forEach((e,i)=>{
+    const div = document.createElement('div');
+    div.className = 'entry';
+    div.innerHTML = `<strong>[${e.category}]</strong> <button onclick="editEntry(${i})">수정</button> <button onclick="deleteEntry(${i})">삭제</button><div>${e.text}</div>`;
+    if(e.images) e.images.forEach(src=>{
+      const img = document.createElement('img'); img.src = src; div.appendChild(img);
+    });
+    entriesDiv.appendChild(div);
+  });
+}
+
+function editEntry(i){
+  const newTextVal = prompt('수정할 글을 입력하세요', entries[i].text);
+  if(newTextVal!==null) { entries[i].text = newTextVal; saveEntries(); }
+}
+
+function deleteEntry(i){ if(confirm('정말 삭제하시겠습니까?')){ entries.splice(i,1); saveEntries(); } }
+
+addEntryBtn.onclick = ()=>{
+  const text = newText.value.trim();
+  const category = categorySelect.value;
+  if(!text && fileInput.files.length===0){ alert('글 또는 사진을 입력해주세요'); return; }
+  const images = [];
+  if(fileInput.files.length>0){
+    Array.from(fileInput.files).forEach(file=>{
+      const reader = new FileReader();
+      reader.onload = (e)=>{ images.push(e.target.result); if(images.length===fileInput.files.length){ entries.unshift({text,images,category}); saveEntries(); } };
+      reader.readAsDataURL(file);
+    });
+  }else{ entries.unshift({text,images,category}); saveEntries(); }
+  newText.value=''; fileInput.value='';
+}
+
+toggleDark.onclick = ()=>{
+  body.classList.toggle('dark');
+  toggleDark.textContent = body.classList.contains('dark')?'☀️':'🌙';
+}
+
+unlockBtn.onclick = ()=>{
+  if(passwordInput.value===LOCK_PASSWORD){ lockOverlay.style.display='none'; renderEntries(); }
+  else alert('비밀번호가 틀렸습니다');
+}
+
+// 초기 실행
+if(entries.length>0){ renderEntries(); }
+</script>
+</body>
+</html>
